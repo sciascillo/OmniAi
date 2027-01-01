@@ -315,5 +315,17 @@ document.getElementById('account-form').addEventListener('submit', (event) => {
   renderAll();
 });
 
+// --- Auto-update UI ---
+window.omniai.getVersion().then((version) => {
+  document.getElementById('app-version').textContent = `OmniAi v${version}`;
+});
+window.omniai.onUpdateStatus((message) => {
+  document.getElementById('update-status').textContent = message;
+});
+document.getElementById('check-updates').addEventListener('click', () => {
+  document.getElementById('update-status').textContent = 'Controllo aggiornamenti…';
+  window.omniai.checkForUpdates();
+});
+
 buildSlots();
 renderAll();
