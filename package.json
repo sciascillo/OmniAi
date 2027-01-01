@@ -1,6 +1,6 @@
 {
   "name": "omniai",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "OmniAi — centrale di comando multi-account per servizi AI (Muse, Gemini e altri) in un'unica finestra Windows.",
   "main": "src/main.js",
   "author": "sciascillo",

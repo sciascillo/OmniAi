@@ -6,7 +6,7 @@ Ogni account vive in un **profilo isolato e persistente** (cookie, storage e ses
 
 ![Screenshot reale di OmniAi](assets/screenshot.png)
 
-## Stato: prototipo v0.4.1 — icone gestori, colori account, copia/incolla e migrazione agenti
+## Stato: prototipo v0.5 — Suno, download in cartella Download, icone gestori e migrazione agenti
 
 Questa prima versione serve a validare la cosa più importante: **login multipli e isolamento delle sessioni** per Muse e Gemini affiancati in una matrice 2×2.
 
@@ -19,9 +19,10 @@ Già funzionante nel prototipo:
 - Rinomina account (doppio click), eliminazione account con pulizia della sua sessione.
 - Controlli per pannello: indietro, avanti, ricarica, apri nel browser esterno, chiudi.
 - Popup di login/OAuth in finestra dedicata con la sessione dell'account giusto.
-- **Icone dei gestori**: Muse, Gemini, ChatGPT, Claude, Perplexity, Grok, Midjourney ed ElevenLabs con la loro icona vera in barra laterale e testata pannello. **Tasto destro sul nome della chat** per scegliere il colore dell'account da palette o selettore personalizzato (vale per icona, nome e pannello).
+- **Icone dei gestori**: Muse, Gemini, ChatGPT, Claude, Perplexity, Grok, Midjourney, ElevenLabs e Suno con la loro icona vera in barra laterale e testata pannello. **Tasto destro sul nome della chat** per scegliere il colore dell'account da palette o selettore personalizzato (vale per icona, nome e pannello).
 - **Tasto destro ovunque**: nei pannelli copia, taglia, incolla, copia link/immagine e **«Invia selezione a pannello»** per passare testo da uno spazio all'altro senza uscire da OmniAi.
 - **Migrazione agenti**: importa la scheda di un agente (testo, Markdown, SOUL.md, character card JSON), crea il pannello sul servizio di destinazione e incolla il prompt di migrazione generato per ricreare identità, istruzioni e memoria. Export/import del workspace (account, layout, agenti) in JSON per cambiare PC.
+- **Download diretti**: tutto ciò che scarichi dai pannelli (audio Suno/ElevenLabs, immagini, file) finisce automaticamente nella cartella **Download** di Windows, senza finestre di salvataggio, con avviso e pulsante per aprire la cartella.
 - **Auto-aggiornamento da GitHub Releases**: all'avvio (e dal pulsante "Controlla aggiornamenti") l'app verifica se esiste una versione più recente, la scarica in background e propone il riavvio per installarla.
 
 Limiti noti:
