@@ -30,6 +30,7 @@ try {
   state = defaultState();
 }
 if (!Array.isArray(state.slots) || state.slots.length !== 4) state.slots = [null, null, null, null];
+if (!Array.isArray(state.agents)) state.agents = [];
 
 const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 const accountById = (id) => state.accounts.find((a) => a.id === id);
@@ -58,6 +59,7 @@ function getWebview(account) {
     loaded.add(account.id);
     renderSidebar();
     updateSlotHeads();
+    registerPanels();
   });
   view.addEventListener('did-navigate', updateSlotHeads);
   view.addEventListener('did-navigate-in-page', updateSlotHeads);
@@ -83,6 +85,7 @@ function buildSlots() {
         <button data-act="back" title="Indietro">←</button>
         <button data-act="forward" title="Avanti">→</button>
         <button data-act="reload" title="Ricarica">↻</button>
+        <button data-act="agent" title="Copia prompt di migrazione agente">⧉</button>
         <button data-act="external" title="Apri nel browser">↗</button>
         <button data-act="close" title="Chiudi pannello">×</button>
       </div>
@@ -119,6 +122,10 @@ function slotAction(index, action) {
   if (action === 'forward' && view.canGoForward()) view.goForward();
   if (action === 'reload') view.reload();
   if (action === 'external') window.omniai.openExternal(view.getURL() || account.url);
+  if (action === 'agent') {
+    const agent = state.agents.find((a) => a.accountId === account.id);
+    if (agent) copyText(migrationPrompt(agent));
+  }
 }
 
 function updateSlotHeads() {
@@ -127,11 +134,16 @@ function updateSlotHeads() {
     const title = slot.querySelector('.title');
     const url = slot.querySelector('.url');
     const swatch = slot.querySelector('.swatch');
+    const agentBtn = slot.querySelector('[data-act="agent"]');
     if (!account) {
       title.textContent = 'Pannello vuoto';
       url.textContent = '';
       swatch.style.background = '#334155';
+      if (agentBtn) agentBtn.style.display = 'none';
       return;
+    }
+    if (agentBtn) {
+      agentBtn.style.display = state.agents.some((a) => a.accountId === account.id) ? '' : 'none';
     }
     title.textContent = account.label;
     swatch.style.background = account.color;
@@ -169,6 +181,20 @@ function renderMatrix() {
     if (!inUse.has(id) && view.parentElement !== poolEl) poolEl.appendChild(view);
   });
   updateSlotHeads();
+  registerPanels();
+}
+
+function registerPanels() {
+  const panels = [];
+  state.slots.slice(0, state.layout).forEach((id, slot) => {
+    const account = accountById(id);
+    const view = account && webviews.get(account.id);
+    if (!account || !view) return;
+    try {
+      panels.push({ webContentsId: view.getWebContentsId(), label: account.label, slot });
+    } catch { /* webview not ready yet */ }
+  });
+  window.omniai.registerPanels(panels);
 }
 
 function renderSidebar() {
@@ -326,6 +352,208 @@ document.getElementById('check-updates').addEventListener('click', () => {
   document.getElementById('update-status').textContent = 'Controllo aggiornamenti…';
   window.omniai.checkForUpdates();
 });
+
+// --- Agent migration ---
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  }
+}
+
+function migrationPrompt(agent) {
+  const lines = [
+    `Sei ${agent.name}. Da ora assumi questa identità e segui queste istruzioni in ogni risposta, finché non ti dico il contrario.`,
+    '',
+    '## Istruzioni e personalità',
+    agent.instructions || '(nessuna istruzione fornita)'
+  ];
+  if (agent.memory) lines.push('', '## Memoria e contesto da ricordare', agent.memory);
+  lines.push(
+    '',
+    '## Conferma',
+    'Rispondi con un breve riepilogo: chi sei, come ti comporterai e cosa hai memorizzato. Poi resta in attesa del mio primo compito.'
+  );
+  return lines.join('\n');
+}
+
+const migrationDialog = document.getElementById('migration-dialog');
+const agentServiceSelect = document.getElementById('agent-service');
+for (const service of SERVICES.filter((s) => s.id !== 'custom')) {
+  const option = document.createElement('option');
+  option.value = service.id;
+  option.textContent = service.name;
+  agentServiceSelect.appendChild(option);
+}
+
+function migrationStatus(message) {
+  document.getElementById('migration-status').textContent = message;
+}
+
+function readAgentForm() {
+  return {
+    name: document.getElementById('agent-name').value.trim(),
+    service: agentServiceSelect.value,
+    instructions: document.getElementById('agent-instructions').value.trim(),
+    memory: document.getElementById('agent-memory').value.trim()
+  };
+}
+
+function renderAgentList() {
+  const list = document.getElementById('agent-list');
+  list.innerHTML = '';
+  if (!state.agents.length) return;
+  const heading = document.createElement('h3');
+  heading.textContent = 'Agenti migrati';
+  list.appendChild(heading);
+  for (const agent of state.agents) {
+    const row = document.createElement('div');
+    row.className = 'agent-row';
+    row.innerHTML = '<span class="grow"></span><button type="button">Copia prompt</button><button type="button">Apri pannello</button>';
+    row.querySelector('.grow').textContent = `${agent.name} — ${serviceName(agent.service)}`;
+    row.children[1].addEventListener('click', async () => {
+      migrationStatus(await copyText(migrationPrompt(agent))
+        ? `Prompt di ${agent.name} copiato: incollalo nella chat del pannello (tasto destro → Incolla).`
+        : 'Copia non riuscita.');
+    });
+    row.children[2].addEventListener('click', () => {
+      migrationDialog.close();
+      if (agent.accountId) openAccount(agent.accountId);
+    });
+    list.appendChild(row);
+  }
+}
+
+document.getElementById('open-migration').addEventListener('click', () => {
+  renderAgentList();
+  migrationDialog.showModal();
+});
+
+document.getElementById('agent-copy-prompt').addEventListener('click', async () => {
+  const agent = readAgentForm();
+  if (!agent.name || !agent.instructions) {
+    migrationStatus('Servono almeno nome agente e istruzioni.');
+    return;
+  }
+  migrationStatus(await copyText(migrationPrompt(agent))
+    ? 'Prompt di migrazione copiato: incollalo nella chat di destinazione (tasto destro → Incolla).'
+    : 'Copia non riuscita.');
+});
+
+document.getElementById('agent-create').addEventListener('click', async () => {
+  const form = readAgentForm();
+  if (!form.name || !form.instructions) {
+    migrationStatus('Servono almeno nome agente e istruzioni.');
+    return;
+  }
+  const service = SERVICES.find((s) => s.id === form.service);
+  const account = {
+    id: uid(),
+    service: form.service,
+    label: form.name,
+    url: service.url,
+    color: service.color
+  };
+  state.accounts.push(account);
+  state.agents.push({ id: uid(), accountId: account.id, ...form });
+  state.slots[state.activeSlot] = account.id;
+  save();
+  renderAll();
+  renderAgentList();
+  const copied = await copyText(migrationPrompt(form));
+  migrationStatus(
+    `Pannello "${form.name}" creato su ${service.name}. ` +
+    (copied
+      ? 'Prompt copiato: fai login nel pannello, poi tasto destro → Incolla nella chat e invia.'
+      : 'Fai login nel pannello e copia il prompt dal pulsante ⧉ nella testata.')
+  );
+});
+
+document.getElementById('agent-file').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  let parsed = null;
+  if (file.name.toLowerCase().endsWith('.json')) {
+    try { parsed = JSON.parse(text); } catch { parsed = null; }
+  }
+  if (parsed && typeof parsed === 'object') {
+    const data = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+    document.getElementById('agent-name').value = data.name || file.name.replace(/\.[^.]+$/, '');
+    const instructions = [data.description, data.personality, data.system_prompt, data.instructions, data.scenario]
+      .filter(Boolean).join('\n\n');
+    document.getElementById('agent-instructions').value = instructions || text;
+    document.getElementById('agent-memory').value = data.memory || data.first_mes || '';
+  } else {
+    document.getElementById('agent-name').value = file.name.replace(/\.[^.]+$/, '');
+    document.getElementById('agent-instructions').value = text.trim();
+  }
+  migrationStatus(`Scheda importata da ${file.name}: controlla i campi, poi crea il pannello.`);
+  event.target.value = '';
+});
+
+// --- Workspace export/import (no sessions, no passwords) ---
+document.getElementById('workspace-export').addEventListener('click', () => {
+  const payload = {
+    app: 'OmniAi',
+    format: 1,
+    exportedAt: new Date().toISOString(),
+    accounts: state.accounts,
+    agents: state.agents,
+    layout: state.layout,
+    slots: state.slots,
+    activeSlot: state.activeSlot
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'omniai-workspace.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  migrationStatus('Workspace esportato: account, layout e agenti. Le sessioni restano su questo PC.');
+});
+
+document.getElementById('workspace-file').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || !Array.isArray(data.accounts)) throw new Error('formato non valido');
+    if (!confirm('Importare il workspace? Gli account attuali verranno sostituiti (le sessioni esistenti non vengono toccate, ma servirà login per i nuovi account).')) return;
+    const idMap = new Map();
+    state.accounts = data.accounts.map((a) => {
+      const id = uid();
+      idMap.set(a.id, id);
+      return { id, service: a.service, label: a.label, url: a.url, color: a.color };
+    });
+    state.agents = (Array.isArray(data.agents) ? data.agents : []).map((agent) => ({
+      ...agent,
+      id: uid(),
+      accountId: idMap.get(agent.accountId) || null
+    }));
+    state.layout = [1, 2, 4].includes(data.layout) ? data.layout : 4;
+    state.slots = (Array.isArray(data.slots) ? data.slots : []).slice(0, 4)
+      .map((id) => idMap.get(id) || null);
+    while (state.slots.length < 4) state.slots.push(null);
+    state.activeSlot = 0;
+    save();
+    renderAll();
+    renderAgentList();
+    migrationStatus('Workspace importato. Fai login una volta per account: le sessioni resteranno salvate.');
+  } catch {
+    migrationStatus('File workspace non valido.');
+  }
+  event.target.value = '';
+});
+
 
 buildSlots();
 renderAll();

@@ -18,6 +18,7 @@
     <input id="search" type="search" placeholder="Cerca account…" />
     <nav id="accounts"></nav>
     <button id="add-account" class="primary">+ Aggiungi account</button>
+    <button id="open-migration">Migrazione agenti</button>
     <button id="check-updates">Controlla aggiornamenti</button>
     <div class="sidebar-foot">
       <span id="app-version">OmniAi</span> — ogni account ha un profilo isolato e persistente.
@@ -58,6 +59,51 @@
         <button value="cancel" formnovalidate>Annulla</button>
         <button id="account-save" value="save" class="primary">Aggiungi</button>
       </div>
+    </form>
+  </dialog>
+
+
+  <dialog id="migration-dialog">
+    <form method="dialog" id="migration-form">
+      <h2>Migrazione agenti in OmniAi</h2>
+      <p class="hint">Porta un agente (personaggio, assistente, Gem/GPT/Progetto) in un pannello OmniAi:
+      importa la sua scheda, crea il pannello sul servizio di destinazione e incolla il
+      <strong>prompt di migrazione</strong> nella chat per ricreare identità, istruzioni e memoria.
+      Password e sessioni non vengono mai trasferite: l'accesso si fa una volta sola nella pagina ufficiale.</p>
+
+      <label>Nome agente
+        <input id="agent-name" placeholder="Es. Snake, Assistente Studio, Ricercatore…" />
+      </label>
+      <label>Servizio di destinazione
+        <select id="agent-service"></select>
+      </label>
+      <label>Istruzioni / personalità / system prompt
+        <textarea id="agent-instructions" rows="6" placeholder="Incolla qui istruzioni, carattere, regole e stile dell'agente…"></textarea>
+      </label>
+      <label>Memoria e contesto da portare
+        <textarea id="agent-memory" rows="4" placeholder="Fatti, preferenze, progetti e informazioni che l'agente deve ricordare…"></textarea>
+      </label>
+      <label>Importa da file (.md, .txt, .json — es. SOUL.md o character card)
+        <input id="agent-file" type="file" accept=".md,.txt,.json" />
+      </label>
+      <div id="migration-status" class="hint"></div>
+      <div class="dialog-actions wrap">
+        <button value="cancel" formnovalidate>Chiudi</button>
+        <button type="button" id="agent-copy-prompt">Copia prompt di migrazione</button>
+        <button type="button" id="agent-create" class="primary">Crea pannello agente</button>
+      </div>
+
+      <hr />
+      <h3>Workspace OmniAi</h3>
+      <p class="hint">Esporta account, layout e schede agente in un file JSON per spostare OmniAi su un altro PC.
+      Le sessioni non sono incluse: sul nuovo PC farai login una volta per account, poi resteranno salvate.</p>
+      <div class="dialog-actions wrap">
+        <button type="button" id="workspace-export">Esporta workspace</button>
+        <label class="file-button">Importa workspace
+          <input id="workspace-file" type="file" accept=".json" hidden />
+        </label>
+      </div>
+      <div id="agent-list"></div>
     </form>
   </dialog>
 
