@@ -7,6 +7,7 @@ const SERVICES = [
   { id: 'grok', name: 'Grok', url: 'https://grok.com', color: '#e2e8f0' },
   { id: 'midjourney', name: 'Midjourney', url: 'https://www.midjourney.com', color: '#f472b6' },
   { id: 'elevenlabs', name: 'ElevenLabs', url: 'https://elevenlabs.io', color: '#facc15' },
+  { id: 'suno', name: 'Suno', url: 'https://suno.com', color: '#f43f5e' },
   { id: 'custom', name: 'Personalizzato', url: '', color: '#94a3b8' }
 ];
 
@@ -38,7 +39,7 @@ const serviceName = (id) => (SERVICES.find((s) => s.id === id) || {}).name || id
 const partitionOf = (account) => `persist:omniai-${account.id}`;
 
 // Real provider icons bundled with the app (assets/icons/<service>.png).
-const PROVIDER_ICONS = ['muse', 'gemini', 'chatgpt', 'claude', 'perplexity', 'grok', 'midjourney', 'elevenlabs'];
+const PROVIDER_ICONS = ['muse', 'gemini', 'chatgpt', 'claude', 'perplexity', 'grok', 'midjourney', 'elevenlabs', 'suno'];
 function providerIcon(serviceId, className) {
   if (!PROVIDER_ICONS.includes(serviceId)) {
     const span = document.createElement('span');
@@ -672,6 +673,44 @@ document.getElementById('workspace-file').addEventListener('change', async (even
     migrationStatus('File workspace non valido.');
   }
   event.target.value = '';
+});
+
+
+// --- Download notifications (files land in the Downloads folder) ---
+let downloadToast = null;
+let downloadToastTimer = null;
+function showDownloadToast(message, filePath) {
+  if (!downloadToast) {
+    downloadToast = document.createElement('div');
+    downloadToast.className = 'download-toast';
+    document.body.appendChild(downloadToast);
+  }
+  downloadToast.innerHTML = '';
+  const text = document.createElement('span');
+  text.textContent = message;
+  downloadToast.appendChild(text);
+  if (filePath) {
+    const show = document.createElement('button');
+    show.type = 'button';
+    show.textContent = 'Mostra nella cartella';
+    show.addEventListener('click', () => window.omniai.showDownload(filePath));
+    downloadToast.appendChild(show);
+  }
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.textContent = 'Apri Download';
+  open.addEventListener('click', () => window.omniai.openDownloads());
+  downloadToast.appendChild(open);
+  downloadToast.classList.add('visible');
+  clearTimeout(downloadToastTimer);
+  downloadToastTimer = setTimeout(() => downloadToast.classList.remove('visible'), 8000);
+}
+
+window.omniai.onDownloadStatus(({ state, filename, path: filePath }) => {
+  if (state === 'started') showDownloadToast(`Download in corso: ${filename}`);
+  else if (state === 'completed') showDownloadToast(`Scaricato in Download: ${filename}`, filePath);
+  else if (state === 'cancelled') showDownloadToast(`Download annullato: ${filename}`);
+  else showDownloadToast(`Download non riuscito: ${filename}`);
 });
 
 
