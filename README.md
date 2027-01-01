@@ -6,7 +6,7 @@ Ogni account vive in un **profilo isolato e persistente** (cookie, storage e ses
 
 ![Screenshot reale di OmniAi](assets/screenshot.png)
 
-## Stato: prototipo v0.4 — icone gestori, colori account, copia/incolla e migrazione agenti
+## Stato: prototipo v0.4.1 — icone gestori, colori account, copia/incolla e migrazione agenti
 
 Questa prima versione serve a validare la cosa più importante: **login multipli e isolamento delle sessioni** per Muse e Gemini affiancati in una matrice 2×2.
 
