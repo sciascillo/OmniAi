@@ -9,10 +9,9 @@ OmniAi è una **centrale di comando multi-account per servizi AI**: un'unica app
 
 Ogni account vive in un **profilo isolato e persistente** (cookie, storage e sessione separati), così gli account dello stesso servizio restano collegati contemporaneamente senza scollegarsi a vicenda. L'accesso avviene sulle pagine ufficiali dei servizi dentro i pannelli; OmniAi non salva password.
 
-## Riferimenti visivi (forniti da Francesco, 2027-01-01)
+## Riferimenti visivi
 
-- `assets/concept-art.png` — concept dell'interfaccia: tema scuro blu notte, barra laterale con account raggruppati per servizio (Muse.ai, Gemini, altre AI), matrice centrale 2×2 di pannelli, pannello destro con broadcast prompt, attività multi-account e utilizzo risorse.
-- `assets/logo-original.png` — logo OmniAi: esagono/rete geometrica con gradiente ciano-blu-viola e scritta «OmniAi». Da mantenere intatto; per icona app e tema scuro serviranno derivati (ritaglio simbolo, sfondo trasparente/scuro) senza ridisegnarlo.
+Concept e logo forniti da Francesco restano **solo in locale** e non vengono pubblicati nella repository (regola stabilita da Francesco il 2027-01-01): nella repo e nelle presentazioni vanno solo screenshot reali del prodotto (`assets/screenshot.png`). Direzione visiva dal concept: tema scuro blu notte, barra laterale con account raggruppati per servizio, matrice centrale 2×2, accenti ciano-viola.
 
 ## Struttura dell'interfaccia (dal concept, resa realistica)
 
@@ -30,7 +29,7 @@ Ogni account vive in un **profilo isolato e persistente** (cookie, storage e ses
 
 ## Fasi proposte
 
-1. **Prototipo di validazione:** finestra Electron con 2 profili Muse.ai e 2 profili Gemini affiancati; verifica login, persistenza sessioni e isolamento. Se Gemini blocca l'accesso, si valuta l'alternativa prima di proseguire.
+1. **Prototipo di validazione (fatto, v0.1–v0.2):** finestra Electron con 2 profili Muse.ai e 2 profili Gemini affiancati, installer Windows da GitHub Actions e, dalla v0.2, **auto-aggiornamento da GitHub Releases**. Resta da verificare sul Windows di Francesco: login reali, persistenza sessioni e isolamento. Se Gemini blocca l'accesso, si valuta l'alternativa prima di proseguire.
 2. **MVP:** sidebar con gruppi e aggiunta account (template servizi + URL personalizzato), matrice 1/2/4, workspace salvati, rinomina/colore account, pulizia sessione singolo profilo, installer Windows, repository `sciascillo/OmniAi` con README e release.
 3. **Fase 2:** compositore prompt con invio assistito, libreria prompt, scorciatoie, tray icon, aggiornamenti da GitHub Releases, registro attività locale.
 4. **Fase 3 (eventuale):** connettori API ufficiali per utilizzo/quote dove disponibili.
