@@ -37,6 +37,23 @@ const accountById = (id) => state.accounts.find((a) => a.id === id);
 const serviceName = (id) => (SERVICES.find((s) => s.id === id) || {}).name || id;
 const partitionOf = (account) => `persist:omniai-${account.id}`;
 
+// Real provider icons bundled with the app (assets/icons/<service>.png).
+const PROVIDER_ICONS = ['muse', 'gemini', 'chatgpt', 'claude', 'perplexity', 'grok', 'midjourney', 'elevenlabs'];
+function providerIcon(serviceId, className) {
+  if (!PROVIDER_ICONS.includes(serviceId)) {
+    const span = document.createElement('span');
+    span.className = className + ' icon-fallback';
+    span.textContent = '🌐';
+    return span;
+  }
+  const img = document.createElement('img');
+  img.className = className;
+  img.src = `../../assets/icons/${serviceId}.png`;
+  img.alt = serviceName(serviceId);
+  img.draggable = false;
+  return img;
+}
+
 // Present a plain Chrome user agent (drop the Electron/app tokens) so service
 // login pages treat the panel like a normal browser window.
 const cleanUserAgent = navigator.userAgent
@@ -79,7 +96,7 @@ function buildSlots() {
     slot.className = 'slot';
     slot.innerHTML = `
       <div class="slot-head">
-        <span class="swatch"></span>
+        <span class="slot-icon-wrap"></span>
         <span class="title"></span>
         <span class="url"></span>
         <button data-act="back" title="Indietro">←</button>
@@ -96,6 +113,13 @@ function buildSlots() {
         save();
         renderMatrix();
       }
+    });
+    slot.querySelector('.title').addEventListener('contextmenu', (event) => {
+      const account = accountById(state.slots[i]);
+      if (!account) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openColorMenu(account, event.clientX, event.clientY);
     });
     slot.querySelectorAll('button').forEach((btn) => {
       btn.addEventListener('click', (event) => {
@@ -133,12 +157,13 @@ function updateSlotHeads() {
     const account = accountById(state.slots[i]);
     const title = slot.querySelector('.title');
     const url = slot.querySelector('.url');
-    const swatch = slot.querySelector('.swatch');
+    const iconWrap = slot.querySelector('.slot-icon-wrap');
     const agentBtn = slot.querySelector('[data-act="agent"]');
     if (!account) {
       title.textContent = 'Pannello vuoto';
       url.textContent = '';
-      swatch.style.background = '#334155';
+      iconWrap.replaceChildren();
+      iconWrap.style.boxShadow = 'none';
       if (agentBtn) agentBtn.style.display = 'none';
       return;
     }
@@ -146,7 +171,9 @@ function updateSlotHeads() {
       agentBtn.style.display = state.agents.some((a) => a.accountId === account.id) ? '' : 'none';
     }
     title.textContent = account.label;
-    swatch.style.background = account.color;
+    iconWrap.replaceChildren(providerIcon(account.service, 'slot-icon'));
+    iconWrap.style.boxShadow = `0 0 0 2px ${account.color}`;
+    title.style.color = account.color;
     const view = webviews.get(account.id);
     try {
       url.textContent = view ? view.getURL() : account.url;
@@ -211,13 +238,16 @@ function renderSidebar() {
     const group = document.createElement('div');
     const heading = document.createElement('div');
     heading.className = 'group-title';
-    heading.textContent = service.name;
+    heading.appendChild(providerIcon(service.id, 'group-icon'));
+    const headingText = document.createElement('span');
+    headingText.textContent = service.name;
+    heading.appendChild(headingText);
     group.appendChild(heading);
     for (const account of accounts) {
       const item = document.createElement('button');
       item.className = 'account' + (visibleIds.has(account.id) ? ' visible' : '');
       item.innerHTML = `
-        <span class="dot ${loaded.has(account.id) ? 'loaded' : ''}"></span>
+        <span class="account-icon-wrap"></span>
         <span class="meta">
           <span class="label"></span><br />
           <span class="service"></span>
@@ -225,9 +255,17 @@ function renderSidebar() {
         <span class="remove" title="Elimina account e sessione">×</span>`;
       item.querySelector('.label').textContent = account.label;
       item.querySelector('.service').textContent = service.name;
-      item.querySelector('.dot').style.boxShadow = loaded.has(account.id) ? '' : 'none';
+      const iconWrap = item.querySelector('.account-icon-wrap');
+      iconWrap.replaceChildren(providerIcon(account.service, 'account-icon'));
+      iconWrap.style.boxShadow = `0 0 0 2px ${account.color}`;
+      iconWrap.classList.toggle('loaded', loaded.has(account.id));
+      item.querySelector('.label').style.color = account.color;
       item.addEventListener('click', () => openAccount(account.id));
       item.addEventListener('dblclick', () => renameAccount(account.id));
+      item.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        openColorMenu(account, event.clientX, event.clientY);
+      });
       item.querySelector('.remove').addEventListener('click', (event) => {
         event.stopPropagation();
         removeAccount(account.id);
@@ -275,6 +313,88 @@ async function removeAccount(id) {
   save();
   renderAll();
 }
+
+
+// --- Account color picker (right-click on chat name) ---
+const COLOR_PALETTE = [
+  '#22d3ee', '#38bdf8', '#818cf8', '#a78bfa', '#e879f9', '#f472b6',
+  '#fb7185', '#f87171', '#fb923c', '#facc15', '#a3e635', '#34d399',
+  '#2dd4bf', '#e2e8f0', '#94a3b8', '#ffffff'
+];
+let colorMenuEl = null;
+
+function closeColorMenu() {
+  if (colorMenuEl) colorMenuEl.remove();
+  colorMenuEl = null;
+}
+
+function openColorMenu(account, x, y) {
+  closeColorMenu();
+  const menu = document.createElement('div');
+  menu.className = 'color-menu';
+  const heading = document.createElement('div');
+  heading.className = 'color-menu-title';
+  heading.textContent = `Colore — ${account.label}`;
+  menu.appendChild(heading);
+  const grid = document.createElement('div');
+  grid.className = 'color-grid';
+  for (const color of COLOR_PALETTE) {
+    const swatch = document.createElement('button');
+    swatch.type = 'button';
+    swatch.className = 'color-swatch' + (account.color === color ? ' selected' : '');
+    swatch.style.background = color;
+    swatch.title = color;
+    swatch.addEventListener('click', () => {
+      account.color = color;
+      save();
+      closeColorMenu();
+      renderAll();
+    });
+    grid.appendChild(swatch);
+  }
+  menu.appendChild(grid);
+  const custom = document.createElement('label');
+  custom.className = 'color-custom';
+  custom.textContent = 'Personalizzato ';
+  const picker = document.createElement('input');
+  picker.type = 'color';
+  picker.value = account.color;
+  picker.addEventListener('input', () => {
+    account.color = picker.value;
+    save();
+    renderAll();
+  });
+  custom.appendChild(picker);
+  menu.appendChild(custom);
+  const actions = document.createElement('div');
+  actions.className = 'color-menu-actions';
+  const rename = document.createElement('button');
+  rename.type = 'button';
+  rename.textContent = 'Rinomina';
+  rename.addEventListener('click', () => { closeColorMenu(); renameAccount(account.id); });
+  actions.appendChild(rename);
+  const agent = state.agents.find((a) => a.accountId === account.id);
+  if (agent) {
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = 'Copia prompt agente';
+    copy.addEventListener('click', () => { closeColorMenu(); copyText(migrationPrompt(agent)); });
+    actions.appendChild(copy);
+  }
+  menu.appendChild(actions);
+  document.body.appendChild(menu);
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = Math.min(x, window.innerWidth - rect.width - 8) + 'px';
+  menu.style.top = Math.min(y, window.innerHeight - rect.height - 8) + 'px';
+  colorMenuEl = menu;
+}
+
+document.addEventListener('mousedown', (event) => {
+  if (colorMenuEl && !colorMenuEl.contains(event.target)) closeColorMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeColorMenu();
+});
 
 function renderAll() {
   renderSidebar();
