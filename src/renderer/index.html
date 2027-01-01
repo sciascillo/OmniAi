@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>OmniAi</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <div class="brand-name">OmniAi</div>
+        <div class="brand-sub">Workspace Multi-Account</div>
+      </div>
+    </div>
+    <input id="search" type="search" placeholder="Cerca account…" />
+    <nav id="accounts"></nav>
+    <button id="add-account" class="primary">+ Aggiungi account</button>
+    <div class="sidebar-foot">Prototipo v0.1 — ogni account ha un profilo isolato e persistente.</div>
+  </aside>
+
+  <main>
+    <header id="topbar">
+      <div class="topbar-title">Multi-View Matrix</div>
+      <div class="layout-switch" role="group" aria-label="Layout pannelli">
+        <button data-layout="1">1</button>
+        <button data-layout="2">2</button>
+        <button data-layout="4">2×2</button>
+      </div>
+    </header>
+    <section id="matrix" class="layout-4"></section>
+  </main>
+
+  <div id="pool" hidden></div>
+
+  <dialog id="account-dialog">
+    <form method="dialog" id="account-form">
+      <h2>Aggiungi account</h2>
+      <label>Servizio
+        <select id="field-service"></select>
+      </label>
+      <label>Nome account
+        <input id="field-label" required placeholder="Es. Muse — Studio" />
+      </label>
+      <label>URL
+        <input id="field-url" required type="url" placeholder="https://…" />
+      </label>
+      <label>Colore
+        <input id="field-color" type="color" value="#22d3ee" />
+      </label>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>Annulla</button>
+        <button id="account-save" value="save" class="primary">Aggiungi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
