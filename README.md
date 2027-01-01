@@ -6,7 +6,7 @@ Ogni account vive in un **profilo isolato e persistente** (cookie, storage e ses
 
 ![Screenshot reale di OmniAi](assets/screenshot.png)
 
-## Stato: prototipo v0.2 — con auto-aggiornamento
+## Stato: prototipo v0.3 — copia/incolla tra pannelli e migrazione agenti
 
 Questa prima versione serve a validare la cosa più importante: **login multipli e isolamento delle sessioni** per Muse e Gemini affiancati in una matrice 2×2.
 
@@ -19,6 +19,8 @@ Già funzionante nel prototipo:
 - Rinomina account (doppio click), eliminazione account con pulizia della sua sessione.
 - Controlli per pannello: indietro, avanti, ricarica, apri nel browser esterno, chiudi.
 - Popup di login/OAuth in finestra dedicata con la sessione dell'account giusto.
+- **Tasto destro ovunque**: nei pannelli copia, taglia, incolla, copia link/immagine e **«Invia selezione a pannello»** per passare testo da uno spazio all'altro senza uscire da OmniAi.
+- **Migrazione agenti**: importa la scheda di un agente (testo, Markdown, SOUL.md, character card JSON), crea il pannello sul servizio di destinazione e incolla il prompt di migrazione generato per ricreare identità, istruzioni e memoria. Export/import del workspace (account, layout, agenti) in JSON per cambiare PC.
 - **Auto-aggiornamento da GitHub Releases**: all'avvio (e dal pulsante "Controlla aggiornamenti") l'app verifica se esiste una versione più recente, la scarica in background e propone il riavvio per installarla.
 
 Limiti noti:
