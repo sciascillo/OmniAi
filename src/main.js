@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, session, shell, webContents } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 
@@ -16,10 +16,10 @@ function prepareSession(partition) {
   const ses = session.fromPartition(partition);
   // Voice/chat features of the AI services may need microphone/camera/notifications.
   ses.setPermissionRequestHandler((_contents, permission, callback) => {
-    callback(['media', 'notifications', 'clipboard-read', 'fullscreen'].includes(permission));
+    callback(['media', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].includes(permission));
   });
   ses.setPermissionCheckHandler((_contents, permission) =>
-    ['media', 'notifications', 'clipboard-read', 'fullscreen'].includes(permission)
+    ['media', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].includes(permission)
   );
 }
 
@@ -43,7 +43,82 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
+
+// --- Right-click menu: copy/paste across panels ---
+// The renderer registers which account sits in each visible panel so the
+// menu can offer "send selection to another panel" by name.
+const panelRegistry = new Map(); // webContentsId -> { label, slot }
+ipcMain.on('panels:register', (_event, panels) => {
+  panelRegistry.clear();
+  for (const panel of panels || []) {
+    if (panel && Number.isInteger(panel.webContentsId)) {
+      panelRegistry.set(panel.webContentsId, { label: String(panel.label || 'Pannello'), slot: panel.slot });
+    }
+  }
+});
+
+function showContextMenu(contents, params) {
+  const selection = (params.selectionText || '').trim();
+  const flags = params.editFlags || {};
+  const template = [];
+  if (params.isEditable) {
+    template.push(
+      { label: 'Taglia', role: 'cut', enabled: flags.canCut },
+      { label: 'Copia', role: 'copy', enabled: flags.canCopy },
+      { label: 'Incolla', role: 'paste', enabled: flags.canPaste },
+      { label: 'Incolla come testo semplice', role: 'pasteAndMatchStyle', enabled: flags.canPaste },
+      { type: 'separator' },
+      { label: 'Seleziona tutto', role: 'selectAll' }
+    );
+  } else if (selection) {
+    template.push({ label: 'Copia', role: 'copy' });
+    const targets = [...panelRegistry.entries()].filter(([id]) => id !== contents.id);
+    if (targets.length) {
+      template.push({
+        label: 'Invia selezione a pannello',
+        submenu: targets.map(([id, panel]) => ({
+          label: panel.label,
+          click: () => {
+            const target = webContents.fromId(id);
+            if (!target || target.isDestroyed()) return;
+            target.focus();
+            target.insertText(selection);
+          }
+        }))
+      });
+    }
+    template.push({ label: 'Seleziona tutto', role: 'selectAll' });
+  }
+  if (params.linkURL) {
+    if (template.length) template.push({ type: 'separator' });
+    template.push(
+      { label: 'Apri link in questo pannello', click: () => contents.loadURL(params.linkURL) },
+      { label: 'Apri link nel browser', click: () => shell.openExternal(params.linkURL) },
+      { label: 'Copia indirizzo link', click: () => clipboard.writeText(params.linkURL) }
+    );
+  }
+  if (params.mediaType === 'image' && params.srcURL) {
+    if (template.length) template.push({ type: 'separator' });
+    template.push(
+      { label: 'Copia immagine', click: () => contents.copyImageAt(params.x, params.y) },
+      { label: 'Copia indirizzo immagine', click: () => clipboard.writeText(params.srcURL) },
+      { label: 'Salva immagine…', click: () => contents.downloadURL(params.srcURL) }
+    );
+  }
+  if (contents.getType() === 'webview') {
+    if (template.length) template.push({ type: 'separator' });
+    template.push(
+      { label: 'Indietro', enabled: contents.navigationHistory.canGoBack(), click: () => contents.navigationHistory.goBack() },
+      { label: 'Avanti', enabled: contents.navigationHistory.canGoForward(), click: () => contents.navigationHistory.goForward() },
+      { label: 'Ricarica pannello', click: () => contents.reload() }
+    );
+  }
+  if (!template.length) return;
+  Menu.buildFromTemplate(template).popup({ window: BrowserWindow.fromWebContents(contents) || undefined });
+}
+
 app.on('web-contents-created', (_event, contents) => {
+  contents.on('context-menu', (_e, params) => showContextMenu(contents, params));
   if (contents.getType() !== 'webview') return;
   // OAuth/login popups open in a real window sharing the account's session,
   // so the login lands in the right isolated profile.
