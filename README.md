@@ -62,3 +62,20 @@ Per pubblicare una nuova versione: aggiorna `version` in `package.json`, fai pus
 4. **Fase 3 (eventuale):** connettori API ufficiali per utilizzo/quote dove disponibili.
 
 Il brief completo del progetto è in [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md).
+
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+OmniAi è software open source con licenza [MIT](LICENSE). Gli installer
+Windows delle release ufficiali sono costruiti automaticamente da GitHub
+Actions dal codice di questa repository e firmati tramite SignPath
+Foundation dopo approvazione manuale del manutentore.
+
+- Autore, revisore e approvatore delle release: **sciascillo**
+- Repository e build: https://github.com/sciascillo/OmniAi
+- Dettagli e procedura: [`docs/SIGNING.md`](docs/SIGNING.md)
+
+## Licenza
+
+MIT — vedi [`LICENSE`](LICENSE).
