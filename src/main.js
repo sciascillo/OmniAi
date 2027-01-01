@@ -1,5 +1,6 @@
 const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, session, shell, webContents } = require('electron');
 const { autoUpdater } = require('electron-updater');
+const fs = require('fs');
 const path = require('path');
 
 const isHttpUrl = (value) => {
@@ -11,9 +12,61 @@ const isHttpUrl = (value) => {
   }
 };
 
+
+// --- Downloads go straight to the Windows Downloads folder ---
+const downloadSessions = new Set();
+function uniqueDownloadPath(filename) {
+  const dir = app.getPath('downloads');
+  const ext = path.extname(filename);
+  const base = path.basename(filename, ext) || 'download';
+  let candidate = path.join(dir, filename);
+  let counter = 1;
+  while (fs.existsSync(candidate)) {
+    candidate = path.join(dir, `${base} (${counter})${ext}`);
+    counter += 1;
+  }
+  return candidate;
+}
+
+function sendDownloadStatus(payload) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send('download:status', payload);
+  }
+}
+
+function setupDownloads(ses) {
+  if (!ses || downloadSessions.has(ses)) return;
+  downloadSessions.add(ses);
+  ses.on('will-download', (_event, item) => {
+    const savePath = uniqueDownloadPath(item.getFilename());
+    item.setSavePath(savePath);
+    sendDownloadStatus({ state: 'started', filename: path.basename(savePath) });
+    item.once('done', (_e, state) => {
+      sendDownloadStatus({
+        state,
+        filename: path.basename(savePath),
+        path: state === 'completed' ? savePath : null
+      });
+    });
+  });
+}
+
+ipcMain.handle('downloads:open-folder', async () => {
+  await shell.openPath(app.getPath('downloads'));
+  return true;
+});
+ipcMain.handle('downloads:show-item', (_event, filePath) => {
+  if (typeof filePath !== 'string') return false;
+  const dir = app.getPath('downloads');
+  if (!path.resolve(filePath).startsWith(path.resolve(dir) + path.sep)) return false;
+  shell.showItemInFolder(filePath);
+  return true;
+});
+
 function prepareSession(partition) {
   if (typeof partition !== 'string' || !partition.startsWith('persist:omniai-')) return;
   const ses = session.fromPartition(partition);
+  setupDownloads(ses);
   // Voice/chat features of the AI services may need microphone/camera/notifications.
   ses.setPermissionRequestHandler((_contents, permission, callback) => {
     callback(['media', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'].includes(permission));
@@ -228,6 +281,7 @@ if (!gotLock) {
     }
   });
   app.whenReady().then(() => {
+    setupDownloads(session.defaultSession);
     setupAutoUpdate();
     createWindow();
     // Check GitHub Releases shortly after startup, without blocking the UI.
