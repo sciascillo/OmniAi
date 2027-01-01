@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('path');
 
 const isHttpUrl = (value) => {
@@ -66,6 +67,64 @@ app.on('web-contents-created', (_event, contents) => {
   });
 });
 
+// --- Auto-update from GitHub Releases (sciascillo/OmniAi) ---
+function sendUpdateStatus(message) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send('update:status', message);
+  }
+}
+
+function setupAutoUpdate() {
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('checking-for-update', () => sendUpdateStatus('Controllo aggiornamenti…'));
+  autoUpdater.on('update-available', (info) =>
+    sendUpdateStatus(`Aggiornamento ${info.version} disponibile, download in corso…`)
+  );
+  autoUpdater.on('update-not-available', () =>
+    sendUpdateStatus(`OmniAi ${app.getVersion()} è aggiornata.`)
+  );
+  autoUpdater.on('download-progress', (progress) =>
+    sendUpdateStatus(`Download aggiornamento: ${Math.round(progress.percent)}%`)
+  );
+  autoUpdater.on('error', (error) => {
+    console.error('Auto-update error:', error);
+    sendUpdateStatus('Controllo aggiornamenti non riuscito.');
+  });
+  autoUpdater.on('update-downloaded', async (info) => {
+    sendUpdateStatus(`Aggiornamento ${info.version} pronto.`);
+    const win = BrowserWindow.getAllWindows()[0];
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info',
+      title: 'Aggiornamento OmniAi',
+      message: `OmniAi ${info.version} è stata scaricata.`,
+      detail: 'Vuoi riavviare ora per installarla? Altrimenti verrà installata alla prossima chiusura.',
+      buttons: ['Riavvia e aggiorna', 'Più tardi'],
+      defaultId: 0,
+      cancelId: 1
+    });
+    if (response === 0) autoUpdater.quitAndInstall();
+  });
+}
+
+async function checkForUpdates() {
+  if (!app.isPackaged) {
+    sendUpdateStatus('Aggiornamenti attivi solo nella versione installata.');
+    return false;
+  }
+  try {
+    await autoUpdater.checkForUpdates();
+    return true;
+  } catch (error) {
+    console.error('Auto-update check failed:', error);
+    sendUpdateStatus('Controllo aggiornamenti non riuscito.');
+    return false;
+  }
+}
+
+ipcMain.handle('update:check', () => checkForUpdates());
+ipcMain.handle('app:version', () => app.getVersion());
+
 ipcMain.handle('session:prepare', (_event, partition) => prepareSession(partition));
 
 ipcMain.handle('session:clear', async (_event, partition) => {
@@ -94,7 +153,10 @@ if (!gotLock) {
     }
   });
   app.whenReady().then(() => {
+    setupAutoUpdate();
     createWindow();
+    // Check GitHub Releases shortly after startup, without blocking the UI.
+    setTimeout(checkForUpdates, 4000);
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
